@@ -5,10 +5,12 @@ no channel-listing capability. Listing a channel's videos here uses yt-dlp's
 flat-playlist mode instead (no API key required, no video download).
 """
 
+import os
 import random
 import time
 
 import yt_dlp
+from dotenv import load_dotenv
 from youtube_transcript_api import YouTubeTranscriptApi
 from youtube_transcript_api._errors import (
     IpBlocked,
@@ -17,12 +19,29 @@ from youtube_transcript_api._errors import (
     TranscriptsDisabled,
     VideoUnavailable,
 )
+from youtube_transcript_api.proxies import WebshareProxyConfig
+
+load_dotenv()
 
 RATE_LIMIT_WAIT_SECONDS = 5
 MIN_DELAY_SECONDS = 1
 MAX_DELAY_SECONDS = 3
 
 _SKIPPABLE_ERRORS = (TranscriptsDisabled, NoTranscriptFound, VideoUnavailable)
+
+
+def _build_api() -> YouTubeTranscriptApi:
+    """Builds the transcript client, routed through Webshare if credentials are set."""
+    username = os.environ.get("WEBSHARE_USERNAME")
+    password = os.environ.get("WEBSHARE_PASSWORD")
+    if username and password:
+        return YouTubeTranscriptApi(
+            proxy_config=WebshareProxyConfig(proxy_username=username, proxy_password=password)
+        )
+    return YouTubeTranscriptApi()
+
+
+_api = _build_api()
 
 
 def get_channel_videos(handle: str) -> list[dict]:
@@ -51,13 +70,12 @@ def fetch_transcript(video_id: str) -> tuple[str | None, str | None]:
     Returns (transcript_text, None) on success, or (None, reason) on failure.
     On a block/rate-limit response, waits 5s and retries once before giving up.
     """
-    api = YouTubeTranscriptApi()
     try:
-        transcript = api.fetch(video_id)
+        transcript = _api.fetch(video_id)
     except (RequestBlocked, IpBlocked):
         time.sleep(RATE_LIMIT_WAIT_SECONDS)
         try:
-            transcript = api.fetch(video_id)
+            transcript = _api.fetch(video_id)
         except (RequestBlocked, IpBlocked):
             return None, "blocked by YouTube (rate-limit/IP block) — retry also failed"
         except _SKIPPABLE_ERRORS as e:
