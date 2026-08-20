@@ -1,0 +1,9 @@
+[Unit]
+Description=yt-insight-pipeline one-shot run
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/yt-insight-pipeline
+ExecStart=/root/yt-insight-pipeline/scripts/run_pipeline.sh

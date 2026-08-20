@@ -4,7 +4,7 @@ import argparse
 
 from config import CHANNELS
 from fetcher import fetch_channel_transcripts
-from processor import get_supabase_client, process_transcript
+from processor import get_existing_video_ids, get_supabase_client, process_transcript
 
 
 def short_label(channel_name: str) -> str:
@@ -18,8 +18,11 @@ def run_channel(channel: dict, supabase, limit: int | None = None) -> int:
         print(f"[{label}] Fetching video {i}/{total}...")
 
     print(f"\n=== {channel['name']} ({channel['handle']}) ===")
-    transcripts = fetch_channel_transcripts(channel["handle"], channel["name"], progress_callback=progress, limit=limit)
-    print(f"[{label}] {len(transcripts)} transcript(s) pulled, extracting insights...")
+    existing_ids = get_existing_video_ids(supabase, channel["name"])
+    transcripts = fetch_channel_transcripts(
+        channel["handle"], channel["name"], progress_callback=progress, limit=limit, skip_video_ids=existing_ids
+    )
+    print(f"[{label}] {len(existing_ids)} already processed (skipped), {len(transcripts)} new transcript(s) pulled, extracting insights...")
 
     saved = 0
     for i, transcript in enumerate(transcripts, start=1):

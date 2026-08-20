@@ -86,13 +86,24 @@ def fetch_transcript(video_id: str) -> tuple[str | None, str | None]:
     return " ".join(snippet.text for snippet in transcript), None
 
 
-def fetch_channel_transcripts(handle: str, channel_name: str, progress_callback=None, limit: int | None = None) -> list[dict]:
+def fetch_channel_transcripts(
+    handle: str,
+    channel_name: str,
+    progress_callback=None,
+    limit: int | None = None,
+    skip_video_ids: set[str] | None = None,
+) -> list[dict]:
     """Fetches transcripts for every video on a channel (or the first `limit`).
 
     Returns a list of {video_id, video_title, channel_name, transcript_text}.
     Videos with no transcript available are skipped (logged), not included.
+    `skip_video_ids` (e.g. videos already processed in a prior run) are filtered
+    out before any transcript fetch, so re-runs don't re-pay the fetch/analysis
+    cost for videos already stored.
     """
     videos = get_channel_videos(handle)
+    if skip_video_ids:
+        videos = [v for v in videos if v["video_id"] not in skip_video_ids]
     if limit is not None:
         videos = videos[:limit]
     total = len(videos)
