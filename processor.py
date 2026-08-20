@@ -47,6 +47,12 @@ def get_supabase_client() -> Client:
     return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"])
 
 
+def get_existing_video_ids(supabase: Client, channel_name: str) -> set[str]:
+    """Returns video_ids already stored for a channel, so callers can skip re-processing them."""
+    result = supabase.table("youtube_insights").select("video_id").eq("channel_name", channel_name).execute()
+    return {row["video_id"] for row in result.data}
+
+
 def extract_insights(transcript: dict) -> VideoInsights:
     """Sends a transcript dict to Claude and returns structured insights.
 
